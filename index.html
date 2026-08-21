@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIMPLE ADC AUDIO VISUALIZER</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-window">
+
+  <!-- HEADER -->
+  <header class="titlebar">
+    <div class="titlebar-left">
+      <span class="title-icon">〰</span>
+      <h1>SIMPLE ADC AUDIO VISUALIZER</h1>
+    </div>
+  </header>
+
+  <main class="app-body">
+
+    <!-- TOP SECTION -->
+    <section class="top-grid">
+
+      <!-- AUDIO FILE PANEL -->
+      <div class="panel" id="panel-audio-file">
+        <h2 class="panel-title">AUDIO FILE</h2>
+        <div class="panel-content">
+          <div class="file-display" id="fileNameDisplay">[ No audio selected ]</div>
+          <div class="btn-row">
+            <button class="btn" id="btnOpen" type="button">OPEN</button>
+            <button class="btn" id="btnRecord" type="button">RECORD</button>
+          </div>
+          <input type="file" id="fileInput" accept="audio/*" hidden>
+          <p class="status-text" id="statusText" role="status" aria-live="polite">Ready.</p>
+        </div>
+      </div>
+
+      <!-- AUDIO INFO PANEL -->
+      <div class="panel" id="panel-audio-info">
+        <h2 class="panel-title">AUDIO INFO</h2>
+        <div class="panel-content info-grid">
+          <div class="info-row"><span class="info-label">DURATION</span><span class="info-value" id="infoDuration">00:00.00</span></div>
+          <div class="info-row"><span class="info-label">SOURCE SAMPLE RATE</span><span class="info-value" id="infoSampleRate">-- Hz</span></div>
+          <div class="info-row"><span class="info-label">BIT DEPTH</span><span class="info-value" id="infoBitDepth">8-bit ADC DEMO</span></div>
+          <div class="info-row"><span class="info-label">BITRATE</span><span class="info-value" id="infoBitrate">-- kbps</span></div>
+          <div class="info-row"><span class="info-label">CHANNELS</span><span class="info-value" id="infoChannels">--</span></div>
+          <div class="info-row"><span class="info-label">AMPLITUDE</span><span class="info-value">-1.0 to 1.0</span></div>
+        </div>
+      </div>
+
+      <!-- AUDIO PLAYER PANEL -->
+      <div class="panel" id="panel-audio-player">
+        <h2 class="panel-title">AUDIO PLAYER</h2>
+        <div class="panel-content">
+          <div class="btn-row">
+            <button class="btn" id="btnPlay" type="button">▶ PLAY</button>
+            <button class="btn" id="btnStop" type="button">■ STOP</button>
+          </div>
+          <div class="player-seek">
+            <span class="time-label" id="playerCurrentTime">00:00</span>
+            <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" aria-label="Seek audio position">
+            <span class="time-label" id="playerTotalTime">00:00</span>
+          </div>
+          <audio id="audioEl" hidden></audio>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANALOG WAVEFORM + ADC CONVERSION -->
+    <section class="analog-grid">
+      <div class="panel" id="panel-analog">
+        <h2 class="panel-title">ANALOG WAVEFORM</h2>
+        <div class="panel-content">
+          <p class="canvas-caption" id="analogCaption">The continuous analog audio signal captured from the source. Purple line = amplitude over time. Green playhead shows the playback position.</p>
+          <div class="canvas-wrap">
+            <canvas id="analogCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-table">
+        <h2 class="panel-title">ADC CONVERSION (8-bit)</h2>
+        <div class="panel-content">
+          <div class="table-wrap">
+            <table id="sampleTable">
+              <thead>
+                <tr>
+                  <th>SAMPLE</th>
+                  <th>TIME</th>
+                  <th>DECIMAL</th>
+                  <th>BINARY</th>
+                </tr>
+              </thead>
+              <tbody id="sampleTableBody">
+                <tr><td colspan="4" class="table-placeholder">Load audio and click Convert.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAMPLING -->
+    <section class="panel panel-wide" id="panel-sampling">
+      <h2 class="panel-title">SAMPLING</h2>
+      <div class="panel-content">
+
+        <div class="waveform-controls">
+          <div class="control-group">
+            <span class="control-group-label">ZOOM</span>
+            <button class="btn btn-icon" id="btnSamplingZoomOut" type="button" aria-label="Zoom out">−</button>
+            <span class="zoom-readout" id="samplingZoomReadout">1.0×</span>
+            <button class="btn btn-icon" id="btnSamplingZoomIn" type="button" aria-label="Zoom in">+</button>
+            <button class="btn btn-small" id="btnSamplingZoomFit" type="button">FIT</button>
+          </div>
+        </div>
+
+        <p class="canvas-caption">The continuous analog wave. Press SHOW SAMPLING to see the connected orange dots — more Hz = more dots, matching the selected sampling rate.</p>
+        <div class="canvas-wrap">
+          <canvas id="samplingCanvas"></canvas>
+        </div>
+
+        <div class="scroll-controls">
+          <button class="btn btn-icon" id="btnSamplingScrollLeft" type="button" aria-label="Scroll left">◀</button>
+          <input type="range" id="samplingScrollBar" min="0" max="100" value="0" step="0.1" aria-label="Scroll waveform position">
+          <button class="btn btn-icon" id="btnSamplingScrollRight" type="button" aria-label="Scroll right">▶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAMPLING RATE CONTROL -->
+    <section class="panel panel-wide" id="panel-samplerate">
+      <h2 class="panel-title">SAMPLING RATE</h2>
+      <div class="panel-content">
+        <div class="samplerate-row">
+          <button class="btn btn-icon" id="btnRateDown" type="button" aria-label="Decrease sampling rate">−</button>
+          <span class="rate-readout" id="rateReadout">8000 Hz</span>
+          <button class="btn btn-icon" id="btnRateUp" type="button" aria-label="Increase sampling rate">+</button>
+          <span class="rate-hint">4000 &middot; 8000 &middot; 16000 &middot; 22050 &middot; 44100 Hz</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- DIGITAL WAVEFORM -->
+    <section class="panel panel-wide" id="panel-digital">
+      <h2 class="panel-title">DIGITAL (SAMPLED) WAVEFORM</h2>
+      <div class="panel-content">
+
+        <div class="waveform-controls">
+          <div class="control-group">
+            <span class="control-group-label">ZOOM</span>
+            <button class="btn btn-icon" id="btnDigitalZoomOut" type="button" aria-label="Zoom out">−</button>
+            <span class="zoom-readout" id="digitalZoomReadout">1.0×</span>
+            <button class="btn btn-icon" id="btnDigitalZoomIn" type="button" aria-label="Zoom in">+</button>
+            <button class="btn btn-small" id="btnDigitalZoomFit" type="button">FIT</button>
+          </div>
+        </div>
+
+        <p class="canvas-caption">The quantized staircase signal — what the ADC actually outputs, built from 8-bit values. Zoom in to see the individual steps.</p>
+        <div class="canvas-wrap">
+          <canvas id="digitalCanvas"></canvas>
+        </div>
+
+        <div class="scroll-controls">
+          <button class="btn btn-icon" id="btnDigitalScrollLeft" type="button" aria-label="Scroll left">◀</button>
+          <input type="range" id="digitalScrollBar" min="0" max="100" value="0" step="0.1" aria-label="Scroll waveform position">
+          <button class="btn btn-icon" id="btnDigitalScrollRight" type="button" aria-label="Scroll right">▶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIONS -->
+    <section class="panel panel-wide" id="panel-actions">
+      <h2 class="panel-title">ACTIONS</h2>
+      <div class="panel-content">
+        <div class="btn-row btn-row-wrap">
+          <button class="btn btn-primary" id="btnConvert" type="button">CONVERT</button>
+          <button class="btn" id="btnExportAudio" type="button">EXPORT AUDIO</button>
+          <button class="btn" id="btnShowSampling" type="button">SHOW SAMPLING</button>
+          <button class="btn" id="btnClear" type="button">CLEAR</button>
+          <button class="btn" id="btnAbout" type="button">ABOUT</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <span>SIMPLE ADC AUDIO VISUALIZER — educational ADC demonstration tool</span>
+  </footer>
+</div>
+
+<!-- ABOUT DIALOG -->
+<dialog id="aboutDialog">
+  <h2 class="panel-title">ABOUT</h2>
+  <p>This application demonstrates the basic process of Analog-to-Digital Conversion using audio signals.</p>
+  <p>An analog waveform is sampled at a selected sampling rate, quantized into 8-bit values, and represented as binary data.</p>
+  <div class="btn-row">
+    <button class="btn" id="btnCloseAbout" type="button">CLOSE</button>
+  </div>
+</dialog>
+
+<!-- EXPORT AUDIO DIALOG -->
+<dialog id="exportDialog">
+  <h2 class="panel-title">EXPORT AUDIO</h2>
+  <p>Choose a format to export the current audio as:</p>
+  <form method="dialog" id="exportForm">
+    <label><input type="radio" name="format" value="FLAC" checked> FLAC</label>
+    <label><input type="radio" name="format" value="ALAC"> ALAC</label>
+    <label><input type="radio" name="format" value="MP3"> MP3</label>
+    <label><input type="radio" name="format" value="AAC"> AAC</label>
+    <p class="export-note">FLAC / ALAC fall back to WAV (lossless) if your browser cannot encode them.</p>
+    <div class="btn-row">
+      <button type="submit" id="btnExportConfirm" class="btn btn-primary">CONFIRM</button>
+      <button type="button" id="btnExportCancel" class="btn">CANCEL</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="script.js"></script>
+</body>
+</html>
